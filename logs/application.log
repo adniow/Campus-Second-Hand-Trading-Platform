@@ -10195,3 +10195,12 @@ Caused by: java.sql.SQLSyntaxErrorException: Table 'campus_secondhand.chat_messa
 2026-05-26T11:54:53.711+08:00 DEBUG 35888 --- [http-nio-8081-exec-8] m.m.a.RequestResponseBodyMethodProcessor : Using 'application/json', given [application/json, text/plain, */*] and supported [application/json, application/*+json]
 2026-05-26T11:54:53.711+08:00 DEBUG 35888 --- [http-nio-8081-exec-8] m.m.a.RequestResponseBodyMethodProcessor : Writing [Result(code=200, message=success, data=Product(userId=2, categoryId=1, name=iPhone 15 Pro 256GB, des (truncated)...]
 2026-05-26T11:54:53.712+08:00 DEBUG 35888 --- [http-nio-8081-exec-8] o.s.web.servlet.DispatcherServlet        : Completed 200 OK
+2026-05-26T12:00:09.445+08:00 DEBUG 35888 --- [http-nio-8081-exec-7] o.s.security.web.FilterChainProxy        : Securing GET /products/1
+2026-05-26T12:00:09.446+08:00 DEBUG 35888 --- [http-nio-8081-exec-7] o.s.s.w.a.AnonymousAuthenticationFilter  : Set SecurityContextHolder to anonymous SecurityContext
+2026-05-26T12:00:09.446+08:00 DEBUG 35888 --- [http-nio-8081-exec-7] o.s.security.web.FilterChainProxy        : Secured GET /products/1
+2026-05-26T12:00:09.449+08:00 DEBUG 35888 --- [http-nio-8081-exec-7] o.s.web.servlet.DispatcherServlet        : GET "/api/products/1", parameters={}
+2026-05-26T12:00:09.449+08:00 DEBUG 35888 --- [http-nio-8081-exec-7] s.w.s.m.m.a.RequestMappingHandlerMapping : Mapped to org.example.campussecondhandplatform.controller.ProductController#getProductDetail(Long, Long)
+2026-05-26T12:00:09.451+08:00  INFO 35888 --- [http-nio-8081-exec-7] o.e.c.controller.ProductController       : 获取商品详情, productId: 1, userId: 5
+2026-05-26T12:00:09.465+08:00 DEBUG 35888 --- [http-nio-8081-exec-7] m.m.a.RequestResponseBodyMethodProcessor : Using 'application/json', given [application/json, text/plain, */*] and supported [application/json, application/*+json]
+2026-05-26T12:00:09.466+08:00 DEBUG 35888 --- [http-nio-8081-exec-7] m.m.a.RequestResponseBodyMethodProcessor : Writing [Result(code=200, message=success, data=Product(userId=2, categoryId=1, name=iPhone 15 Pro 256GB, des (truncated)...]
+2026-05-26T12:00:09.467+08:00 DEBUG 35888 --- [http-nio-8081-exec-7] o.s.web.servlet.DispatcherServlet        : Completed 200 OK
