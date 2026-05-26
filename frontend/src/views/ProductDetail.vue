@@ -25,12 +25,12 @@
         <!-- 商品图片轮播 -->
         <div class="product-gallery">
           <el-carousel height="400px" :autoplay="false" indicator-position="outside" @change="handleImageChange">
-            <el-carousel-item v-for="(image, index) in product.images" :key="index">
+            <el-carousel-item v-for="(image, index) in imageList" :key="index">
               <img :src="image" :alt="product.name" class="gallery-image" />
             </el-carousel-item>
           </el-carousel>
-          <div class="image-count" v-if="product.images && product.images.length > 1">
-            {{ currentImageIndex + 1 }}/{{ product.images.length }}
+          <div class="image-count" v-if="imageList.length > 1">
+            {{ currentImageIndex + 1 }}/{{ imageList.length }}
           </div>
         </div>
 
@@ -50,7 +50,7 @@
           <div class="product-attributes">
             <div class="attribute-item">
               <span class="label">成色：</span>
-              <span class="value condition-{{ product.condition }}">{{ getConditionText(product.condition) }}</span>
+              <span class="value" :class="'condition-' + product.condition">{{ getConditionText(product.condition) }}</span>
             </div>
             <div class="attribute-item">
               <span class="label">交易方式：</span>
@@ -74,7 +74,7 @@
           <div class="product-description">
             <h3 class="section-title">商品描述</h3>
             <div class="description-content">
-              {{ product.description }}
+              {{ product.description || '暂无详细描述' }}
             </div>
           </div>
 
@@ -142,16 +142,55 @@ import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeft, Star, StarFilled, ChatDotRound, Share, Sell } from '@element-plus/icons-vue'
 import { ElMessageBox, ElMessage } from 'element-plus'
 import { useUserStore } from '@/store/user'
-import { getProductDetail, toggleFavorite } from '@/api/product'
+import { getProductDetail, favoriteProduct, unfavoriteProduct } from '@/api/product'
 
 const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
 
 const loading = ref(false)
-const favoriteLoading = ref(false)
 const product = ref(null)
 const currentImageIndex = ref(0)
+
+// ========== 图片处理（核心修复） ==========
+// 图片列表 - 处理 JSON 字符串格式的图片
+const imageList = computed(() => {
+  if (!product.value) return []
+
+  const images = product.value.images
+
+  // 如果已经是数组且有内容
+  if (Array.isArray(images) && images.length > 0) {
+    return images.filter(img => img && typeof img === 'string')
+  }
+
+  // 如果是字符串
+  if (typeof images === 'string') {
+    // 如果是 JSON 数组格式
+    if (images.startsWith('[')) {
+      try {
+        const parsed = JSON.parse(images)
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed.filter(img => img && typeof img === 'string')
+        }
+      } catch (e) {
+        console.error('解析图片JSON失败:', e)
+      }
+    }
+    // 如果是单独的 URL
+    if (images.startsWith('http')) {
+      return [images]
+    }
+  }
+
+  // 如果有单独的 image 字段
+  if (product.value.image && product.value.image.startsWith('http')) {
+    return [product.value.image]
+  }
+
+  // 默认图片（使用商品ID生成随机图片）
+  return [`https://picsum.photos/400/400?random=${product.value.id || 1}`]
+})
 
 // 获取商品详情
 const fetchProductDetail = async () => {
@@ -160,13 +199,14 @@ const fetchProductDetail = async () => {
     const res = await getProductDetail(route.params.id)
     if (res.code === 200) {
       product.value = res.data
-      // 确保images数组存在
-      if (!product.value.images) {
-        product.value.images = [product.value.image].filter(Boolean)
-      }
+      console.log('商品数据:', product.value)
+      console.log('图片列表:', imageList.value)
+    } else {
+      ElMessage.error(res.message || '获取商品详情失败')
     }
   } catch (error) {
     console.error('获取商品详情失败:', error)
+    ElMessage.error('获取商品详情失败')
   } finally {
     loading.value = false
   }
@@ -180,24 +220,24 @@ const handleBuy = async () => {
     return
   }
 
-  if (product.value.sellerId === userStore.userInfo.userId) {
+  if (product.value.sellerId === userStore.userId) {
     ElMessage.warning('不能购买自己的商品')
     return
   }
 
   try {
     await ElMessageBox.confirm(
-      `确认购买商品「${product.value.name}」，价格：¥${product.value.price}？`,
-      '确认购买',
-      {
-        confirmButtonText: '确认',
-        cancelButtonText: '取消',
-        type: 'info'
-      }
+        `确认购买商品「${product.value.name}」，价格：¥${product.value.price}？`,
+        '确认购买',
+        {
+          confirmButtonText: '确认',
+          cancelButtonText: '取消',
+          type: 'info'
+        }
     )
 
     router.push({
-      path: '/orders/create',
+      path: '/order/create',
       query: { productId: product.value.id }
     })
   } catch {
@@ -213,18 +253,21 @@ const handleFavorite = async () => {
     return
   }
 
-  favoriteLoading.value = true
   try {
-    const res = await toggleFavorite(product.value.id)
-    if (res.code === 200) {
-      product.value.favorited = res.data.action === 'favorite'
-      product.value.favoriteCount = res.data.favoriteCount
-      ElMessage.success(res.data.message)
+    if (product.value.favorited) {
+      await unfavoriteProduct(product.value.id)
+      product.value.favorited = false
+      product.value.favoriteCount = (product.value.favoriteCount || 1) - 1
+      ElMessage.success('已取消收藏')
+    } else {
+      await favoriteProduct(product.value.id)
+      product.value.favorited = true
+      product.value.favoriteCount = (product.value.favoriteCount || 0) + 1
+      ElMessage.success('收藏成功')
     }
   } catch (error) {
     console.error('操作失败:', error)
-  } finally {
-    favoriteLoading.value = false
+    ElMessage.error('操作失败，请稍后重试')
   }
 }
 
@@ -236,17 +279,9 @@ const handleChat = () => {
     return
   }
 
-  if (product.value.sellerId === userStore.userInfo.userId) {
-    ElMessage.warning('这是您的商品')
-    return
-  }
-
   router.push({
-    path: '/chat/create',
-    query: {
-      sellerId: product.value.sellerId,
-      productId: product.value.id
-    }
+    path: '/chat',
+    query: { userId: product.value.sellerId, productId: product.value.id }
   })
 }
 
@@ -295,134 +330,180 @@ const formatDate = (date) => {
   return new Date(date).toLocaleString('zh-CN')
 }
 
-const canBuy = computed(() => {
-  return product.value &&
-         product.value.status === 1 &&
-         (!userStore.userInfo || product.value.sellerId !== userStore.userInfo.userId)
-})
-
 onMounted(() => {
   fetchProductDetail()
 })
 </script>
 
 <style scoped>
-.product-detail {
+.product-detail-page {
   min-height: 100vh;
   background: #f5f5f5;
-  padding: 20px 0;
 }
 
-.product-header {
-  margin-bottom: 20px;
+.container {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 20px;
 }
 
-.product-content {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 40px;
+/* 头部导航 */
+.header {
   background: white;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+}
+
+.header-content {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 60px;
+}
+
+.back-btn {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  color: #333;
+}
+
+.back-btn .el-icon {
+  font-size: 18px;
+}
+
+.header-title {
+  font-size: 16px;
+  font-weight: 500;
+  color: #333;
+}
+
+.header-actions {
+  display: flex;
+  gap: 16px;
+}
+
+.action-icon {
+  font-size: 20px;
+  cursor: pointer;
+  color: #666;
+}
+
+.action-icon.active {
+  color: #ff6b35;
+}
+
+/* 商品图片轮播 */
+.product-gallery {
+  background: white;
+  margin: 16px 0;
   border-radius: 12px;
-  padding: 30px;
-  margin-bottom: 30px;
+  overflow: hidden;
+  position: relative;
 }
 
-.product-images {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 10px;
-}
-
-.product-image {
+.gallery-image {
   width: 100%;
-  height: 300px;
-  border-radius: 8px;
+  height: 100%;
   object-fit: cover;
 }
 
-.product-title {
-  font-size: 28px;
-  font-weight: 600;
-  color: #303133;
-  margin: 0 0 20px 0;
-  line-height: 1.3;
+.image-count {
+  position: absolute;
+  bottom: 16px;
+  right: 16px;
+  background: rgba(0,0,0,0.6);
+  color: white;
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 12px;
 }
 
-.product-price {
-  margin-bottom: 30px;
+/* 商品信息 */
+.product-info {
+  background: white;
+  border-radius: 12px;
+  padding: 20px;
+  margin-bottom: 16px;
+}
+
+.product-name {
+  font-size: 20px;
+  font-weight: 600;
+  color: #333;
+  margin: 0 0 12px 0;
+}
+
+.product-price-section {
+  margin-bottom: 16px;
 }
 
 .current-price {
-  font-size: 32px;
+  font-size: 28px;
   font-weight: 700;
-  color: #f56c6c;
-  margin-right: 16px;
+  color: #ff6b35;
 }
 
 .original-price {
-  font-size: 18px;
-  color: #909399;
+  font-size: 16px;
+  color: #999;
   text-decoration: line-through;
+  margin-left: 8px;
 }
 
-.product-meta {
-  margin-bottom: 30px;
+.product-attributes {
+  background: #f8f8f8;
+  border-radius: 8px;
+  padding: 12px;
+  margin-bottom: 20px;
 }
 
-.meta-item {
+.attribute-item {
   display: flex;
-  align-items: center;
-  margin-bottom: 12px;
-  font-size: 16px;
+  margin-bottom: 8px;
+  font-size: 14px;
 }
 
-.meta-item .label {
-  color: #909399;
+.attribute-item .label {
   width: 80px;
+  color: #999;
 }
 
-.meta-item .value {
-  color: #303133;
-  font-weight: 500;
+.attribute-item .value {
+  color: #333;
 }
 
-.condition-1 {
-  color: #67c23a;
+.condition-1 { color: #67c23a; }
+.condition-2 { color: #409eff; }
+.condition-3 { color: #e6a23c; }
+.condition-4 { color: #f56c6c; }
+
+.section-title {
+  font-size: 18px;
+  font-weight: 600;
+  color: #333;
+  margin: 0 0 16px 0;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #f0f0f0;
 }
 
-.condition-2 {
-  color: #409eff;
+.description-content {
+  font-size: 14px;
+  color: #666;
+  line-height: 1.6;
 }
 
-.condition-3 {
-  color: #e6a23c;
-}
-
-.condition-4 {
-  color: #f56c6c;
-}
-
-.product-actions {
-  display: flex;
-  gap: 16px;
-  margin-bottom: 30px;
-}
-
-.product-actions .el-button {
-  flex: 1;
-  height: 48px;
-  font-size: 16px;
-}
-
-.seller-info {
-  border-top: 1px solid #ebeef5;
-  padding-top: 20px;
-}
-
-.seller-header {
+/* 卖家信息 */
+.seller-card {
   display: flex;
   align-items: center;
   gap: 16px;
+  background: #f8f8f8;
+  border-radius: 12px;
+  padding: 16px;
 }
 
 .seller-details {
@@ -430,120 +511,95 @@ onMounted(() => {
 }
 
 .seller-name {
-  font-size: 18px;
-  font-weight: 600;
-  color: #303133;
-  margin-bottom: 8px;
-}
-
-.seller-rating {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.product-description {
-  background: white;
-  border-radius: 12px;
-  padding: 30px;
-  margin-bottom: 30px;
-}
-
-.product-description h2 {
-  font-size: 24px;
-  color: #303133;
-  margin: 0 0 20px 0;
-}
-
-.description-content {
   font-size: 16px;
-  color: #606266;
-  line-height: 1.6;
-  white-space: pre-wrap;
-}
-
-.product-evaluations {
-  background: white;
-  border-radius: 12px;
-  padding: 30px;
-}
-
-.product-evaluations h2 {
-  font-size: 24px;
-  color: #303133;
-  margin: 0 0 20px 0;
-}
-
-.evaluation-list {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-
-.evaluation-item {
-  border-bottom: 1px solid #ebeef5;
-  padding-bottom: 20px;
-}
-
-.evaluation-header {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 12px;
-}
-
-.evaluation-info {
-  flex: 1;
-}
-
-.evaluation-user {
-  font-weight: 600;
-  color: #303133;
+  font-weight: 500;
+  color: #333;
   margin-bottom: 4px;
 }
 
-.evaluation-rating {
+.seller-stats {
+  display: flex;
+  gap: 16px;
+  font-size: 12px;
+  color: #999;
+}
+
+.stat-item {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
 }
 
-.evaluation-time {
-  font-size: 14px;
-  color: #909399;
+.seller-meta {
+  font-size: 12px;
+  color: #999;
+  margin-top: 4px;
 }
 
-.evaluation-content {
-  font-size: 15px;
-  color: #606266;
-  line-height: 1.5;
+/* 底部操作栏 */
+.bottom-actions {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: white;
+  border-top: 1px solid #f0f0f0;
+  padding: 12px 0;
+  z-index: 100;
 }
 
+.action-buttons {
+  display: flex;
+  gap: 12px;
+}
+
+.action-btn {
+  flex: 1;
+  height: 48px;
+}
+
+.buy-btn {
+  flex: 2;
+  height: 48px;
+  background: linear-gradient(135deg, #ff6b35, #ff8c42);
+  border: none;
+}
+
+.buy-btn:hover {
+  opacity: 0.9;
+}
+
+/* 错误状态 */
+.error-state {
+  padding: 60px 20px;
+  text-align: center;
+}
+
+/* 响应式 */
 @media (max-width: 768px) {
-  .product-content {
-    grid-template-columns: 1fr;
-    gap: 30px;
-    padding: 20px;
+  .container {
+    padding: 0 12px;
   }
 
-  .product-images {
-    grid-template-columns: 1fr;
-  }
-
-  .product-image {
-    height: 250px;
-  }
-
-  .product-title {
+  .current-price {
     font-size: 24px;
   }
 
-  .product-actions {
+  .seller-card {
     flex-direction: column;
+    text-align: center;
   }
 
-  .product-actions .el-button {
-    flex: none;
+  .action-buttons {
+    gap: 8px;
+  }
+
+  .action-btn {
+    flex: 1;
+  }
+
+  .buy-btn {
+    flex: 1;
   }
 }
 </style>
