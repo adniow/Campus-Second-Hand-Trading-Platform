@@ -1,0 +1,62 @@
+# 订单接口测试
+
+# 创建订单
+POST http://localhost:8080/api/orders
+Authorization: Bearer {your_token}
+Content-Type: application/json
+
+{
+  "productId": 1,
+  "buyerMessage": "想要购买，可以面交吗？",
+  "address": "3号楼宿舍",
+  "contactPhone": "13800138000",
+  "tradeType": 1
+}
+
+###
+
+# 获取买家订单列表
+GET http://localhost:8080/api/orders/buyer?page=0&size=10
+Authorization: Bearer {your_token}
+
+###
+
+# 获取卖家订单列表
+GET http://localhost:8080/api/orders/seller?status=0&page=0&size=10
+Authorization: Bearer {your_token}
+
+###
+
+# 获取订单详情
+GET http://localhost:8080/api/orders/1
+Authorization: Bearer {your_token}
+
+###
+
+# 取消订单
+POST http://localhost:8080/api/orders/1/cancel
+Authorization: Bearer {your_token}
+
+###
+
+# 确认订单（卖家）
+POST http://localhost:8080/api/orders/1/confirm
+Authorization: Bearer {your_token}
+
+###
+
+# 发货（卖家）
+POST http://localhost:8080/api/orders/1/deliver
+Authorization: Bearer {your_token}
+
+###
+
+# 确认收货（买家）
+POST http://localhost:8080/api/orders/1/receive
+Authorization: Bearer {your_token}
+
+###
+
+# 获取订单统计
+GET http://localhost:8080/api/orders/stats?isSeller=false
+Authorization: Bearer {your_token}

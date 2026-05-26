@@ -1,0 +1,1 @@
+import{N as e}from"./index-d475656c.js";const r=s=>e.post("/chat/message",s),n=(s,t)=>e.get(`/chat/messages/${s}`,{params:t}),o=()=>e.get("/chat/conversations"),g=s=>e.post(`/chat/messages/${s}/read`),c=()=>e.get("/chat/unread-count");export{c as a,n as b,o as g,g as m,r as s};

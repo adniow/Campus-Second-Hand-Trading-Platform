@@ -1,0 +1,16 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(chmod +x build-and-verify.sh)",
+      "Bash(./build-and-verify.sh)",
+      "Bash(./mvnw clean:*)",
+      "Bash(mysql:*)",
+      "Bash(curl -X POST http://localhost:8080/api/auth/login -H \"Content-Type: application/json\" -d '{\"\"account\"\":\"\"admin\"\",\"\"password\"\":\"\"password\"\"}')",
+      "Bash(grep:*)",
+      "Bash(pkill -f \"campussecondhandplatform\")",
+      "Bash(mvn compile:*)",
+      "Bash(dir)",
+      "Bash(javac -cp \"src/main/java\" src/main/java/org/example/campussecondhandplatform/controller/AdminController.java)"
+    ]
+  }
+}

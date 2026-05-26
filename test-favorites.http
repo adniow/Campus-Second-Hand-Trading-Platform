@@ -1,0 +1,23 @@
+# 收藏接口测试
+
+# 获取我的收藏列表
+GET http://localhost:8080/api/favorites
+Authorization: Bearer {your_token}
+
+###
+
+# 添加收藏
+POST http://localhost:8080/api/favorites/1
+Authorization: Bearer {your_token}
+
+###
+
+# 取消收藏
+DELETE http://localhost:8080/api/favorites/1
+Authorization: Bearer {your_token}
+
+###
+
+# 检查是否已收藏
+GET http://localhost:8080/api/favorites/check/1
+Authorization: Bearer {your_token}
